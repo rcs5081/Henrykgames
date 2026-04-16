@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Dino Egg Catcher</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: linear-gradient(to bottom, #87ceeb, #dff6ff);
+      font-family: Arial, sans-serif;
+      touch-action: none;
+    }
+
+    #game {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    #player {
+      position: absolute;
+      bottom: 20px;
+      left: 200px;
+      font-size: 180px;
+      line-height: 1;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .egg {
+      position: absolute;
+      top: 0;
+      font-size: 36px;
+      user-select: none;
+      -webkit-user-select: none;
+      pointer-events: none;
+    }
+
+    .panel {
+      position: absolute;
+      top: 10px;
+      font-size: 22px;
+      color: white;
+      background: rgba(0, 0, 0, 0.3);
+      padding: 10px 14px;
+      border-radius: 12px;
+      z-index: 10;
+    }
+
+    #score {
+      left: 10px;
+    }
+
+    #lives {
+      left: 140px;
+    }
+
+    #level {
+      right: 10px;
+    }
+
+    #gameOver {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      background: rgba(0, 0, 0, 0.45);
+      color: white;
+      z-index: 20;
+      text-align: center;
+      padding: 20px;
+    }
+
+    #gameOver h1 {
+      font-size: 48px;
+      margin: 0 0 10px 0;
+    }
+
+    #gameOver p {
+      font-size: 24px;
+      margin: 8px 0;
+    }
+
+    #restartButton {
+      margin-top: 16px;
+      font-size: 22px;
+      padding: 12px 20px;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="game">
+    <div id="score" class="panel">Score: 0</div>
+    <div id="lives" class="panel">Lives: ❤️❤️❤️</div>
+    <div id="level" class="panel">Speed: 1</div>
+    <div id="player">🦖</div>
+
+    <div id="gameOver">
+      <h1>Game Over</h1>
+      <p id="finalScore">Score: 0</p>
+      <button id="restartButton">Play Again</button>
+    </div>
+  </div>
+
+  <script>
+    const game = document.getElementById("game");
+    const player = document.getElementById("player");
+    const scoreText = document.getElementById("score");
+    const livesText = document.getElementById("lives");
+    const levelText = document.getElementById("level");
+    const gameOverScreen = document.getElementById("gameOver");
+    const finalScoreText = document.getElementById("finalScore");
+    const restartButton = document.getElementById("restartButton");
+
+    let playerX = 200;
+    let score = 0;
+    let lives = 3;
+
+    let dragging = false;
+    let dragOffsetX = 0;
+
+    let speedLevel = 1;
+    let baseFallSpeed = 1.2;
+    let spawnRate = 4000;
+
+    let gameRunning = true;
+
+    function clampPlayer() {
+      const maxX = window.innerWidth - player.offsetWidth;
+
+      if (playerX < 0) playerX = 0;
+      if (playerX > maxX) playerX = maxX;
+
+      player.style.left = playerX + "px";
+    }
+
+    function updateLives() {
+      let hearts = "";
+      for (let i = 0; i < lives; i++) {
+        hearts += "❤️";
+      }
+      livesText.textContent = "Lives: " + hearts;
+    }
+
+    function startDrag(clientX) {
+      if (!gameRunning) return;
+      const rect = player.getBoundingClientRect();
+      dragging = true;
+      dragOffsetX = clientX - rect.left;
+    }
+
+    function dragPlayer(clientX) {
+      if (!dragging || !gameRunning) return;
+
+      const gameRect = game.getBoundingClientRect();
+      playerX = clientX - gameRect.left - dragOffsetX;
+      clampPlayer();
+    }
+
+    function stopDrag() {
+      dragging = false;
+    }
+
+    function updateDifficulty() {
+      speedLevel = 1 + Math.floor(score / 6);
+      baseFallSpeed = 1.2 + (speedLevel - 1) * 0.4;
+      levelText.textContent = "Speed: " + speedLevel;
+    }
+
+    function endGame() {
+      gameRunning = false;
+      dragging = false;
+      finalScoreText.textContent = "Score: " + score;
+      gameOverScreen.style.display = "flex";
+    }
+
+    function loseLife() {
+      lives--;
+      updateLives();
+
+      if (lives <= 0) {
+        endGame();
+      }
+    }
+
+    function createEgg() {
+      if (!gameRunning) return;
+
+      const egg = document.createElement("div");
+      egg.className = "egg";
+      egg.textContent = "🥚";
+
+      let eggX = Math.random() * (window.innerWidth - 40);
+      let eggY = 0;
+      let fallSpeed = baseFallSpeed + Math.random() * 0.5;
+
+      egg.style.left = eggX + "px";
+      egg.style.top = eggY + "px";
+
+      game.appendChild(egg);
+
+      function updateEgg() {
+        if (!gameRunning) {
+          egg.remove();
+          return;
+        }
+
+        eggY += fallSpeed;
+        egg.style.top = eggY + "px";
+
+        const eggRect = egg.getBoundingClientRect();
+        const playerRect = player.getBoundingClientRect();
+
+        const touching =
+          eggRect.bottom >= playerRect.top &&
+          eggRect.left <= playerRect.right &&
+          eggRect.right >= playerRect.left &&
+          eggRect.top <= playerRect.bottom;
+
+        if (touching) {
+          score++;
+          scoreText.textContent = "Score: " + score;
+          updateDifficulty();
+          egg.remove();
+          return;
+        }
+
+        if (eggY > window.innerHeight) {
+          egg.remove();
+          loseLife();
+          return;
+        }
+
+        requestAnimationFrame(updateEgg);
+      }
+
+      requestAnimationFrame(updateEgg);
+    }
+
+    function spawnLoop() {
+      if (!gameRunning) return;
+
+      createEgg();
+
+      if (spawnRate > 1200) {
+        spawnRate -= 150;
+      }
+
+      setTimeout(spawnLoop, spawnRate);
+    }
+
+    player.addEventListener("mousedown", function(e) {
+      startDrag(e.clientX);
+    });
+
+    document.addEventListener("mousemove", function(e) {
+      dragPlayer(e.clientX);
+    });
+
+    document.addEventListener("mouseup", function() {
+      stopDrag();
+    });
+
+    player.addEventListener("touchstart", function(e) {
+      e.preventDefault();
+      startDrag(e.touches[0].clientX);
+    }, { passive: false });
+
+    document.addEventListener("touchmove", function(e) {
+      if (!dragging) return;
+      e.preventDefault();
+      dragPlayer(e.touches[0].clientX);
+    }, { passive: false });
+
+    document.addEventListener("touchend", function() {
+      stopDrag();
+    });
+
+    document.addEventListener("touchcancel", function() {
+      stopDrag();
+    });
+
+    restartButton.addEventListener("click", function() {
+      location.reload();
+    });
+
+    clampPlayer();
+    updateLives();
+    updateDifficulty();
+    spawnLoop();
+
+    window.addEventListener("resize", clampPlayer);
+  </script>
+</body>
+</html>
